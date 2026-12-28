@@ -1,0 +1,35 @@
+name: Build GT4 APK 32-bit
+
+on:
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Ambil kode GT4 Revisited
+        uses: actions/checkout@v4
+        with:
+          repository: matt-pulsipher/GT4-revisited
+          ref: afdaa6576eba691f085b9c9413f7f61ff2631690
+          submodules: recursive
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: 21
+      - name: Pasang NDK dan CMake
+        run: |
+          yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --install "ndk;27.0.12077973" "cmake;3.22.1" > /dev/null
+      - name: Ambil SDL
+        run: android/fetch-sdl.sh
+      - name: Perbaikan agar bisa dikompilasi 32-bit
+        run: |
+          sed -i '/^#else$/{n;s/^    return "";$/    constexpr bool arm64 = false;\n&/}' src/gt4r/net/version_check.cpp
+          grep -A3 '^#else' src/gt4r/net/version_check.cpp
+      - name: Build APK armeabi-v7a
+        working-directory: android
+        run: ./gradlew --no-daemon assembleDebug -Pabis=armeabi-v7a
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gt4r-32bit
+          path: android/app/build/outputs/apk/debug/*.apk
